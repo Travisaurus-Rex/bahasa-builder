@@ -15,26 +15,51 @@ export async function POST(req: Request) {
   try {
     await connectDB();
 
-    // word == any existing form
+    // Exact form match
     const cachedByForm = await RootWord.findOne({
       "forms.form": normalized,
     }).lean();
+
     if (cachedByForm) return Response.json(cachedByForm);
 
-    // word == root
-    const cachedByRoot = await RootWord.findOne({ root: normalized }).lean();
+    // Exact root match
+    const cachedByRoot = await RootWord.findOne({
+      root: normalized,
+    }).lean();
+
     if (cachedByRoot) return Response.json(cachedByRoot);
+
+    // Prefix match
+    if (normalized.length >= 3) {
+      const escaped = normalized.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+      const prefix = new RegExp(`^${escaped}`);
+
+      const candidates = await RootWord.find({
+        $or: [{ root: prefix }, { "forms.form": prefix }],
+      })
+        .limit(2)
+        .lean();
+
+      // Return only if the matching root is unambiguous
+      if (candidates.length === 1) {
+        return Response.json(candidates[0]);
+      }
+    }
   } catch (e) {
     console.error("Database lookup failed:", e);
+
     return Response.json({ error: "Database lookup failed" }, { status: 500 });
   }
 
-  // Step 2: word isn't stored yet, so ask the AI
+  // Step 2: word isn't confidently identified, so ask the AI
   let aiResponse;
+
   try {
     aiResponse = await analyzeWord(normalized);
   } catch (e) {
     console.error("AI lookup failed:", e);
+
     return Response.json(
       {
         error: "AI lookup failed",
@@ -44,12 +69,45 @@ export async function POST(req: Request) {
     );
   }
 
-  // Step 3: save the result
+  // Step 3: save or extend the root entry
   try {
-    const saved = await RootWord.create(aiResponse);
+    // Insert the root document if it doesn't exist.
+    await RootWord.findOneAndUpdate(
+      { root: aiResponse.root },
+      { $setOnInsert: aiResponse },
+      {
+        upsert: true,
+        new: true,
+        runValidators: true,
+        setDefaultsOnInsert: true,
+      },
+    );
+
+    // Append forms that aren't already stored.
+    for (const form of aiResponse.forms) {
+      await RootWord.updateOne(
+        {
+          root: aiResponse.root,
+          "forms.form": { $ne: form.form },
+        },
+        {
+          $push: { forms: form },
+        },
+        {
+          runValidators: true,
+        },
+      );
+    }
+
+    // Retrieve the complete, updated document.
+    const saved = await RootWord.findOne({
+      root: aiResponse.root,
+    }).lean();
+
     return Response.json(saved);
   } catch (e) {
     console.error("Saving entry failed:", e);
+
     return Response.json({ error: "Saving entry failed" }, { status: 500 });
   }
 }
