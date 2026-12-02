@@ -17,6 +17,7 @@ export async function analyzeWord(word: string): Promise<RootWordEntry> {
       { role: "system", content: systemPrompt },
       { role: "user", content: word },
     ],
+    response_format: { type: "json_object" },
   });
 
   const text = response.choices[0]?.message?.content ?? "";
@@ -25,7 +26,7 @@ export async function analyzeWord(word: string): Promise<RootWordEntry> {
   try {
     parsed = JSON.parse(text);
   } catch {
-    throw new Error(`Groq returned invalid JSON: ${text.slice(0, 200)}`);
+    throw new Error(`Groq returned invalid JSON: ${text}`);
   }
 
   const result = RootWordSchema.safeParse(parsed);
