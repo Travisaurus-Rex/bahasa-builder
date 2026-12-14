@@ -26,3 +26,17 @@ export const RootWordSchema = z.object({
 export type FormEntry = z.infer<typeof FormSchema>;
 export type ExampleEntry = z.infer<typeof ExampleSchema>;
 export type RootWordEntry = z.infer<typeof RootWordSchema>;
+
+export const TranslationOptionSchema = z.object({
+  word: z.string().trim().min(1),
+  root: z.string().trim().min(1),
+  explanation: z.string().trim().min(1),
+});
+
+// An empty list is a valid lookup with no translation.
+export const TranslationResponseSchema = z.object({
+  translations: z.array(TranslationOptionSchema),
+});
+
+export type TranslationOption = z.infer<typeof TranslationOptionSchema>;
+export type TranslationResponse = z.infer<typeof TranslationResponseSchema>;
