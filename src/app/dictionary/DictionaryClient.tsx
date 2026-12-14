@@ -1,0 +1,79 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import type { RootWordEntry } from "@/lib/ai/validation";
+import SearchBar from "@/components/dictionary/SearchBar";
+import Header from "@/components/dictionary/Header";
+import ResultView from "./ResultView";
+
+type Props = { language: "id" | "en"; word: string };
+type Lookup =
+  | { status: "idle" | "loading" | "error" }
+  | { status: "result"; entry: RootWordEntry };
+
+export default function DictionaryClient({ language, word }: Props) {
+  const router = useRouter();
+  const [retry, setRetry] = useState(0);
+  const [lookup, setLookup] = useState<Lookup>({
+    status: word && language === "id" ? "loading" : "idle",
+  });
+
+  useEffect(() => {
+    if (!word || language !== "id") return;
+    const controller = new AbortController();
+
+    async function load() {
+      try {
+        const response = await fetch("/api/dictionary", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ word }),
+          signal: controller.signal,
+        });
+        if (!response.ok) throw new Error("Lookup failed");
+        const entry = await response.json();
+        if (!controller.signal.aborted) setLookup({ status: "result", entry });
+      } catch {
+        if (!controller.signal.aborted) setLookup({ status: "error" });
+      }
+    }
+
+    void load();
+    return () => controller.abort();
+  }, [language, word, retry]);
+
+  function search(query: string) {
+    if (query === word) {
+      setLookup({ status: "loading" });
+      setRetry((count) => count + 1);
+      return;
+    }
+    router.push(`/dictionary/${language}/${encodeURIComponent(query)}`);
+  }
+
+  return (
+    <main className="min-h-screen bg-background text-foreground font-mono">
+      <Header />
+      <div className="max-w-[808px] mx-auto px-6 py-4">
+        <SearchBar
+          initialWord={word}
+          language={language}
+          onSearch={search}
+          loading={lookup.status === "loading"}
+        />
+        <div className="mt-10">
+          {language === "en" && (
+            <p role="status">English translation is coming soon.</p>
+          )}
+          {lookup.status === "error" && (
+            <p role="alert" className="text-sm text-red-600">
+              Lookup failed. Please try again.
+            </p>
+          )}
+          {lookup.status === "result" && <ResultView entry={lookup.entry} />}
+        </div>
+      </div>
+    </main>
+  );
+}

@@ -1,59 +1,20 @@
 "use client";
 
-import { useState } from "react";
-import { RootWordEntry } from "@/lib/ai/validation";
-import SearchBar from "@/components/dictionary/SearchBar";
-import Header from "@/components/dictionary/Header";
-import ResultView from "./ResultView";
+import { useRouter } from "next/navigation";
+import { useEffect } from "react";
 
-export default function DictionaryPage() {
-  const [result, setResult] = useState<RootWordEntry | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+export default function DictionaryIndex() {
+  const router = useRouter();
 
-  const handleSearch = async (word: string) => {
-    setLoading(true);
-    setError(null);
-    setResult(null);
-
+  useEffect(() => {
+    let language = "id";
     try {
-      const res = await fetch("/api/dictionary", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ word }),
-      });
-      if (!res.ok) throw new Error("Something went wrong");
-      const data = await res.json();
-      setResult(data);
+      if (localStorage.getItem("search-language") === "en") language = "en";
     } catch {
-      setError("Lookup failed. Please try again.");
-    } finally {
-      setLoading(false);
+      // Storage may be disabled.
     }
-  };
+    router.replace(`/dictionary/${language}`);
+  }, [router]);
 
-  return (
-    <main
-      className="min-h-screen bg-background"
-      style={{ fontFamily: "var(--font-mono)" }}
-    >
-      <Header />
-
-      <div className="px-6 py-4">
-        <div className="max-w-[760px] mx-auto">
-          <SearchBar onSearch={handleSearch} loading={loading} />
-        </div>
-      </div>
-
-      <div className="max-w-[760px] mx-auto px-6 py-6">
-        {error && (
-          <p className="text-sm font-mono text-red-600 mb-4 uppercase tracking-widest">
-            {error}
-          </p>
-        )}
-
-        {result && <ResultView entry={result} />}
-      </div>
-    </main>
-  );
+  return <p role="status" className="p-6">Opening dictionary…</p>;
 }
