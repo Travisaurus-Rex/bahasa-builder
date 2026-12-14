@@ -11,6 +11,16 @@ export async function POST(req: Request) {
     return Response.json({ error: "A word is required" }, { status: 400 });
   }
 
+  const exact = body.mode === "exact";
+  if (body.mode !== undefined && !exact) {
+    return Response.json({ error: "Invalid lookup mode" }, { status: 400 });
+  }
+  const expectedRoot =
+    typeof body.root === "string" ? body.root.trim().toLowerCase() : "";
+  if (body.root !== undefined && (!exact || !expectedRoot)) {
+    return Response.json({ error: "Invalid translation root" }, { status: 400 });
+  }
+
   // Step 1: database lookup
   try {
     await connectDB();
@@ -18,19 +28,19 @@ export async function POST(req: Request) {
     // Exact form match
     const cachedByForm = await RootWord.findOne({
       "forms.form": normalized,
+      ...(expectedRoot && { root: expectedRoot }),
     }).lean();
 
     if (cachedByForm) return Response.json(cachedByForm);
 
     // Exact root match
-    const cachedByRoot = await RootWord.findOne({
-      root: normalized,
-    }).lean();
-
-    if (cachedByRoot) return Response.json(cachedByRoot);
+    if (!expectedRoot || expectedRoot === normalized) {
+      const cachedByRoot = await RootWord.findOne({ root: normalized }).lean();
+      if (cachedByRoot) return Response.json(cachedByRoot);
+    }
 
     // Prefix match
-    if (normalized.length >= 3) {
+    if (!exact && normalized.length >= 3) {
       const escaped = normalized.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
       const prefix = new RegExp(`^${escaped}`);
@@ -67,6 +77,18 @@ export async function POST(req: Request) {
       },
       { status: 502 },
     );
+  }
+
+  if (exact) {
+    const matchesWord =
+      aiResponse.root === normalized ||
+      aiResponse.forms.some(({ form }) => form === normalized);
+    if (!matchesWord || (expectedRoot && aiResponse.root !== expectedRoot)) {
+      return Response.json(
+        { error: "Could not verify the selected word and root" },
+        { status: 502 },
+      );
+    }
   }
 
   // Step 3: save or extend the root entry

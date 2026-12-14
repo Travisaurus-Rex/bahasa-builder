@@ -7,12 +7,16 @@ import SearchBar from "@/components/dictionary/SearchBar";
 import Header from "@/components/dictionary/Header";
 import ResultView from "./ResultView";
 
-type Props = { language: "id" | "en"; word: string };
+type Props = { language: "id" | "en"; word: string; expectedRoot?: string };
 type Lookup =
   | { status: "idle" | "loading" | "error" }
   | { status: "result"; entry: RootWordEntry };
 
-export default function DictionaryClient({ language, word }: Props) {
+export default function DictionaryClient({
+  language,
+  word,
+  expectedRoot,
+}: Props) {
   const router = useRouter();
   const [retry, setRetry] = useState(0);
   const [lookup, setLookup] = useState<Lookup>({
@@ -28,7 +32,9 @@ export default function DictionaryClient({ language, word }: Props) {
         const response = await fetch("/api/dictionary", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ word }),
+          body: JSON.stringify(
+            expectedRoot ? { word, mode: "exact", root: expectedRoot } : { word },
+          ),
           signal: controller.signal,
         });
         if (!response.ok) throw new Error("Lookup failed");
@@ -41,7 +47,7 @@ export default function DictionaryClient({ language, word }: Props) {
 
     void load();
     return () => controller.abort();
-  }, [language, word, retry]);
+  }, [language, word, expectedRoot, retry]);
 
   function search(query: string) {
     if (query === word) {
