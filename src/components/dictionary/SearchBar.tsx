@@ -27,7 +27,7 @@ export default function SearchBar({ initialWord, language, onSearch, loading }: 
         onChange={(e) => setInput(e.target.value)}
         onKeyDown={(e) => e.key === "Enter" && handleSubmit()}
         placeholder={language === "id" ? "Type any Indonesian word..." : "Type an English word..."}
-        disabled={loading || language === "en"}
+        disabled={loading}
         className="min-w-0 flex-1 px-4 py-4 text-base outline-none bg-background text-foreground placeholder:text-muted-foreground disabled:opacity-50"
         style={{
           fontFamily: "var(--font-mono)",
@@ -37,7 +37,7 @@ export default function SearchBar({ initialWord, language, onSearch, loading }: 
       <button
         aria-label="Search"
         onClick={handleSubmit}
-        disabled={language === "en" || loading || !input.trim()}
+        disabled={loading || !input.trim()}
         className="px-4 md:px-8 py-4 text-sm font-bold uppercase tracking-widest bg-foreground text-background hover:opacity-80 transition-opacity disabled:opacity-40 disabled:cursor-not-allowed"
         style={{ fontFamily: "var(--font-mono)" }}
       >
