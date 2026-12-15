@@ -22,6 +22,7 @@ export default function SearchBar({ initialWord, language, onSearch, loading }: 
     <div className="flex" style={{ border: "2px solid var(--border-strong)" }}>
       <input
         type="text"
+        aria-label={language === "id" ? "Search Indonesian" : "Search English"}
         value={input}
         onChange={(e) => setInput(e.target.value)}
         onKeyDown={(e) => e.key === "Enter" && handleSubmit()}
@@ -34,6 +35,7 @@ export default function SearchBar({ initialWord, language, onSearch, loading }: 
         }}
       />
       <button
+        aria-label="Search"
         onClick={handleSubmit}
         disabled={language === "en" || loading || !input.trim()}
         className="px-4 md:px-8 py-4 text-sm font-bold uppercase tracking-widest bg-foreground text-background hover:opacity-80 transition-opacity disabled:opacity-40 disabled:cursor-not-allowed"

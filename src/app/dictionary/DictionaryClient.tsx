@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { RootWordEntry } from "@/lib/ai/validation";
+import LanguageToggle from "@/components/dictionary/LanguageToggle";
 import SearchBar from "@/components/dictionary/SearchBar";
 import Header from "@/components/dictionary/Header";
 import ResultView from "./ResultView";
@@ -62,6 +63,7 @@ export default function DictionaryClient({
     <main className="min-h-screen bg-background text-foreground font-mono">
       <Header />
       <div className="max-w-[808px] mx-auto px-6 py-4">
+        <LanguageToggle language={language} />
         <SearchBar
           initialWord={word}
           language={language}
