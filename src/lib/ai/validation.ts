@@ -8,7 +8,7 @@ const ExampleSchema = z.object({
 const FormSchema = z.object({
   form: z.string(),
   affix: z.string(),
-  affixSurface: z.string(),
+  affixSurface: z.string().trim(),
   role: z.string(),
   meaning: z.string(),
   note: z.string().nullable(),
@@ -21,6 +21,20 @@ export const RootWordSchema = z.object({
   partOfSpeech: z.string(),
   etymology: z.string().nullable(),
   forms: z.array(FormSchema).min(1),
+}).transform((entry, ctx) => {
+  entry.forms.forEach((form, index) => {
+    if (form.form === entry.root || form.affix === "none") {
+      form.affix = "none";
+      form.affixSurface = "none";
+    } else if (!form.affixSurface) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["forms", index, "affixSurface"],
+        message: "A derived form requires a surface affix.",
+      });
+    }
+  });
+  return entry;
 });
 
 export type FormEntry = z.infer<typeof FormSchema>;

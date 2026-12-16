@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import TranslationList, { translationHref } from "@/components/dictionary/TranslationList";
+import TranslationList from "@/components/dictionary/TranslationList";
 import type { RootWordEntry, TranslationResponse } from "@/lib/ai/validation";
 import LanguageToggle from "@/components/dictionary/LanguageToggle";
 import SearchBar from "@/components/dictionary/SearchBar";
@@ -30,32 +30,36 @@ export default function DictionaryClient({
     if (!word) return;
     const controller = new AbortController();
 
+    async function loadEntry(term: string, root?: string) {
+      const response = await fetch("/api/dictionary", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(root ? { word: term, mode: "exact", root } : { word: term }),
+        signal: controller.signal,
+      });
+      if (!response.ok) throw new Error("Lookup failed");
+      const entry = await response.json();
+      if (!controller.signal.aborted) setLookup({ status: "result", entry });
+    }
+
     async function load() {
       try {
-        const endpoint = language === "en" ? "/api/translate" : "/api/dictionary";
-        const response = await fetch(endpoint, {
+        if (language === "id") return await loadEntry(word, expectedRoot);
+
+        const response = await fetch("/api/translate", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(
-            expectedRoot ? { word, mode: "exact", root: expectedRoot } : { word },
-          ),
+          body: JSON.stringify({ word }),
           signal: controller.signal,
         });
-        if (!response.ok) throw new Error("Lookup failed");
-        const data = await response.json();
+        if (!response.ok) throw new Error("Translation failed");
+        const { translations }: TranslationResponse = await response.json();
         if (controller.signal.aborted) return;
-
-        if (language === "id") {
-          setLookup({ status: "result", entry: data });
-          return;
-        }
-
-        const { translations }: TranslationResponse = data;
         if (translations.length === 0) {
           setLookup({ status: "empty" });
         } else if (translations.length === 1) {
-          // Back should skip the automatic redirect.
-          router.replace(translationHref(translations[0]));
+          const option = translations[0];
+          await loadEntry(option.word, option.root);
         } else {
           setLookup({ status: "choices", translations });
         }
@@ -66,7 +70,7 @@ export default function DictionaryClient({
 
     void load();
     return () => controller.abort();
-  }, [language, word, expectedRoot, retry, router]);
+  }, [language, word, expectedRoot, retry]);
 
   function search(query: string) {
     if (query === word) {

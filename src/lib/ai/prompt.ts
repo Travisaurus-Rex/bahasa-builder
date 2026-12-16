@@ -22,7 +22,10 @@ AFFIX FAMILIES AND THEIR SURFACE FORMS:
 - "memper-" family: memper-, memper-...-kan, memper-...-i (causative with per-)
 - "ter-...-kan" family: ter-...-kan (unintentional causative passive)
 
-For each form, use:
+For the unaffixed root, set both "affix" and "affixSurface" to "none".
+Never use an empty string for either field.
+
+For each derived form, use:
 - "affix": the CANONICAL affix family key from this list exactly as shown (e.g. "me-", "ke-...-an", "me-...-kan")
 - "affixSurface": the ACTUAL surface affix spelling only — NOT the full word. 
   Examples: "mem-", "meng-", "men-...-kan", "pe-...-an"

@@ -88,3 +88,19 @@ test("malformed exact settings cannot silently fall back to prefix search", asyn
     assert.equal((await send({ word: "jalan", ...options })).status, 400);
   }
 });
+
+test("an uncached udara with an empty surface affix saves and reloads", async (t) => {
+  const data = entry("udara", "udara");
+  data.forms[0].affixSurface = "";
+  const ai = answer(t, data);
+  for (const body of [
+    { word: "udara", mode: "exact", root: "udara" },
+    { word: "udara" },
+  ]) {
+    const response = await send(body);
+    assert.equal(response.status, 200);
+    const saved = await response.json();
+    assert.equal(saved.forms[0].affixSurface, "none");
+  }
+  assert.equal(ai.mock.callCount(), 1);
+});
