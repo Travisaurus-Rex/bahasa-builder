@@ -1,3 +1,4 @@
+import { cleanForms } from "@/lib/ai/cleanForms";
 import { analyzeWord } from "@/lib/ai/dictionary-agent";
 import { RootWord } from "@/lib/db/models/RootWord";
 import { connectDB } from "@/lib/db/mongoose";
@@ -11,6 +12,16 @@ export async function POST(req: Request) {
     return Response.json({ error: "A word is required" }, { status: 400 });
   }
 
+  const exact = body.mode === "exact";
+  if (body.mode !== undefined && !exact) {
+    return Response.json({ error: "Invalid lookup mode" }, { status: 400 });
+  }
+  const expectedRoot =
+    typeof body.root === "string" ? body.root.trim().toLowerCase() : "";
+  if (body.root !== undefined && (!exact || !expectedRoot)) {
+    return Response.json({ error: "Invalid translation root" }, { status: 400 });
+  }
+
   // Step 1: database lookup
   try {
     await connectDB();
@@ -18,19 +29,24 @@ export async function POST(req: Request) {
     // Exact form match
     const cachedByForm = await RootWord.findOne({
       "forms.form": normalized,
+      ...(expectedRoot && { root: expectedRoot }),
     }).lean();
 
-    if (cachedByForm) return Response.json(cachedByForm);
+    if (cachedByForm) {
+      const entry = cleanForms(cachedByForm);
+      if (entry.forms.some(({ form }) => form === normalized)) {
+        return Response.json(entry);
+      }
+    }
 
     // Exact root match
-    const cachedByRoot = await RootWord.findOne({
-      root: normalized,
-    }).lean();
-
-    if (cachedByRoot) return Response.json(cachedByRoot);
+    if (!expectedRoot || expectedRoot === normalized) {
+      const cachedByRoot = await RootWord.findOne({ root: normalized }).lean();
+      if (cachedByRoot) return Response.json(cleanForms(cachedByRoot));
+    }
 
     // Prefix match
-    if (normalized.length >= 3) {
+    if (!exact && normalized.length >= 3) {
       const escaped = normalized.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
       const prefix = new RegExp(`^${escaped}`);
@@ -43,7 +59,11 @@ export async function POST(req: Request) {
 
       // Return only if the matching root is unambiguous
       if (candidates.length === 1) {
-        return Response.json(candidates[0]);
+        const entry = cleanForms(candidates[0]);
+        if (entry.root.startsWith(normalized) ||
+            entry.forms.some(({ form }) => form.startsWith(normalized))) {
+          return Response.json(entry);
+        }
       }
     }
   } catch (e) {
@@ -56,7 +76,8 @@ export async function POST(req: Request) {
   let aiResponse;
 
   try {
-    aiResponse = await analyzeWord(normalized);
+    aiResponse = cleanForms(await analyzeWord(normalized));
+    if (!aiResponse.forms.length) throw new Error("No usable forms returned");
   } catch (e) {
     console.error("AI lookup failed:", e);
 
@@ -67,6 +88,18 @@ export async function POST(req: Request) {
       },
       { status: 502 },
     );
+  }
+
+  if (exact) {
+    const matchesWord =
+      aiResponse.root === normalized ||
+      aiResponse.forms.some(({ form }) => form === normalized);
+    if (!matchesWord || (expectedRoot && aiResponse.root !== expectedRoot)) {
+      return Response.json(
+        { error: "Could not verify the selected word and root" },
+        { status: 502 },
+      );
+    }
   }
 
   // Step 3: save or extend the root entry
@@ -104,7 +137,8 @@ export async function POST(req: Request) {
       root: aiResponse.root,
     }).lean();
 
-    return Response.json(saved);
+    if (!saved) throw new Error("Missing saved entry");
+    return Response.json(cleanForms(saved));
   } catch (e) {
     console.error("Saving entry failed:", e);
 

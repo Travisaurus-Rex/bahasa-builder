@@ -40,7 +40,9 @@ export default function FormCard({ form }: FormCardProps) {
         >
           {form.form}
         </span>
-        <AffixPill affix={form.affix} affixSurface={form.affixSurface} />
+        {form.affix !== "none" && (
+          <AffixPill affix={form.affix} affixSurface={form.affixSurface} />
+        )}
         <span
           className="italic text-sm text-muted-foreground"
           style={{ fontFamily: "var(--font-mono)" }}

@@ -15,7 +15,7 @@ export default function ResultView({ entry }: { entry: RootWordEntry }) {
       <RootCard entry={entry} />
       <div className="flex flex-col mt-2">
         {sortForms(entry.forms)
-          .filter((form) => form.affix !== "none")
+          .filter((form) => form.form !== entry.root)
           .map((form, i) => (
             <FormCard key={i} form={form} />
           ))}

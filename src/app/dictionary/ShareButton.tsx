@@ -6,7 +6,7 @@ export default function ShareButton({ root }: { root: string }) {
   const [copied, setCopied] = useState(false);
 
   const handleShare = async () => {
-    const url = `${window.location.origin}/dictionary/${encodeURIComponent(root)}`;
+    const url = `${window.location.origin}/dictionary/id/${encodeURIComponent(root)}`;
 
     // Native share sheet on touch devices (phones/tablets)
     if (navigator.share && navigator.maxTouchPoints > 0) {
