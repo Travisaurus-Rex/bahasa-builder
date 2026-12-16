@@ -58,13 +58,19 @@ test("typed prefixes still match, exact selections generate and cache the actual
 
 test("missing derived forms extend their family and subsequent requests use the cache", async (t) => {
   await RootWord.create(entry("kembali", "mengembalikan"));
-  const ai = answer(t, entry("kembali", "kembalian"));
+  const generated = entry("kembali", "kembalian");
+  for (const word of ["ke...-an", "memperbaiki", "diembalikan"]) {
+    generated.forms.push(entry("kembali", word).forms[0]);
+  }
+  const ai = answer(t, generated);
   for (let i = 0; i < 2; i++) {
     const response = await send({
       word: " Kembalian ", mode: "exact", root: " Kembali ",
     });
     const result = await response.json();
     assert.equal(result.root, "kembali");
+    assert.equal(result.forms[1].affix, "-an");
+    assert.match(result.forms[1].meaning, /money/);
     assert.deepEqual(result.forms.map(({ form }) => form), [
       "mengembalikan", "kembalian",
     ]);
@@ -126,4 +132,17 @@ test("two truncated responses stop without saving", async (t) => {
   assert.equal((await send({ word: "pilih" })).status, 502);
   assert.equal(ai.mock.callCount(), 2);
   assert.equal(await RootWord.countDocuments({ root: "pilih" }), 0);
+});
+
+test("cached suffixes remain visible and patterns never appear as words", async () => {
+  const root = "makan";
+  const data = entry(root, root);
+  for (const word of ["makanan", "ke...-an", "per…-an", "makan-makan"]) {
+    data.forms.push(entry(root, word).forms[0]);
+  }
+  await RootWord.create(data);
+  const response = await send({ word: "makanan", root, mode: "exact" });
+  const { forms } = await response.json();
+  assert.deepEqual(forms.map((item) => item.form), [root, "makanan", "makan-makan"]);
+  assert.equal(forms[1].affixSurface, "-an");
 });

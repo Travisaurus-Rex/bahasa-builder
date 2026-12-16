@@ -1,3 +1,4 @@
+import { cleanForms } from "@/lib/ai/cleanForms";
 import { analyzeWord } from "@/lib/ai/dictionary-agent";
 import { RootWord } from "@/lib/db/models/RootWord";
 import { connectDB } from "@/lib/db/mongoose";
@@ -31,12 +32,17 @@ export async function POST(req: Request) {
       ...(expectedRoot && { root: expectedRoot }),
     }).lean();
 
-    if (cachedByForm) return Response.json(cachedByForm);
+    if (cachedByForm) {
+      const entry = cleanForms(cachedByForm);
+      if (entry.forms.some(({ form }) => form === normalized)) {
+        return Response.json(entry);
+      }
+    }
 
     // Exact root match
     if (!expectedRoot || expectedRoot === normalized) {
       const cachedByRoot = await RootWord.findOne({ root: normalized }).lean();
-      if (cachedByRoot) return Response.json(cachedByRoot);
+      if (cachedByRoot) return Response.json(cleanForms(cachedByRoot));
     }
 
     // Prefix match
@@ -53,7 +59,11 @@ export async function POST(req: Request) {
 
       // Return only if the matching root is unambiguous
       if (candidates.length === 1) {
-        return Response.json(candidates[0]);
+        const entry = cleanForms(candidates[0]);
+        if (entry.root.startsWith(normalized) ||
+            entry.forms.some(({ form }) => form.startsWith(normalized))) {
+          return Response.json(entry);
+        }
       }
     }
   } catch (e) {
@@ -66,7 +76,8 @@ export async function POST(req: Request) {
   let aiResponse;
 
   try {
-    aiResponse = await analyzeWord(normalized);
+    aiResponse = cleanForms(await analyzeWord(normalized));
+    if (!aiResponse.forms.length) throw new Error("No usable forms returned");
   } catch (e) {
     console.error("AI lookup failed:", e);
 
@@ -126,7 +137,8 @@ export async function POST(req: Request) {
       root: aiResponse.root,
     }).lean();
 
-    return Response.json(saved);
+    if (!saved) throw new Error("Missing saved entry");
+    return Response.json(cleanForms(saved));
   } catch (e) {
     console.error("Saving entry failed:", e);
 

@@ -1,5 +1,6 @@
 const affixOrder: Record<string, number> = {
   none: 0,
+  "-an": 0.5,
   "ber-": 1,
   "me-": 2,
   "me-...-kan": 3,
