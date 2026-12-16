@@ -104,3 +104,26 @@ test("an uncached udara with an empty surface affix saves and reloads", async (t
   }
   assert.equal(ai.mock.callCount(), 1);
 });
+
+test("truncated ganti regenerates once and caches only the complete entry", async (t) => {
+  const result = entry("ganti", "mengganti");
+  const ai = answer(t, result);
+  ai.mock.mockImplementationOnce(async () => ({
+    choices: [{ finish_reason: "length", message: { content: '{"root":' } }],
+  }));
+  const body = { word: "ganti", root: "ganti", mode: "exact" };
+  assert.equal((await send(body)).status, 200);
+  assert.equal((await (await send(body)).json()).root, "ganti");
+  assert.equal(ai.mock.callCount(), 2);
+  assert.match(ai.mock.calls[1].arguments[0].messages[0].content, /compact JSON/);
+});
+
+test("two truncated responses stop without saving", async (t) => {
+  t.mock.method(console, "error", () => {});
+  const ai = t.mock.method(groq.chat.completions, "create", async () => ({
+    choices: [{ finish_reason: "length", message: { content: "{}" } }],
+  }));
+  assert.equal((await send({ word: "pilih" })).status, 502);
+  assert.equal(ai.mock.callCount(), 2);
+  assert.equal(await RootWord.countDocuments({ root: "pilih" }), 0);
+});

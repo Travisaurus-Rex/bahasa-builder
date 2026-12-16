@@ -11,16 +11,27 @@ export async function requestJson<T>(
   systemPrompt: string,
   word: string,
   schema: ZodType<T>,
+  retryPrompt?: string,
 ): Promise<T> {
-  const response = await groq.chat.completions.create({
-    model: MODEL,
-    temperature: 0.2,
-    response_format: { type: "json_object" },
-    messages: [
-      { role: "system", content: systemPrompt },
-      { role: "user", content: word },
-    ],
-  });
+  const generate = (prompt: string, limit: number) =>
+    groq.chat.completions.create({
+      ...(retryPrompt && MODEL.startsWith("openai/gpt-oss-")
+        ? { max_completion_tokens: limit, reasoning_effort: "low" as const }
+        : {}),
+      model: MODEL,
+      temperature: 0.2,
+      response_format: { type: "json_object" },
+      messages: [
+        { role: "system", content: prompt },
+        { role: "user", content: word },
+      ],
+    });
+
+  let response = await generate(systemPrompt, 8192);
+  if (retryPrompt && response.choices[0]?.finish_reason === "length") {
+    // Regenerate the whole object once. Partial JSON must never reach storage.
+    response = await generate(systemPrompt + "\n\n" + retryPrompt, 16384);
+  }
 
   const choice = response.choices[0];
   const text = choice?.message?.content ?? "";
