@@ -8,7 +8,7 @@ words to fill an affix category. Omit doubtful forms and unrelated roots.
 The "form" field must be a fully spelled word, never a pattern or placeholder.
 
 AFFIX FAMILIES AND THEIR SURFACE FORMS:
-- "-an" suffix: -an (e.g. kembali + -an = kembalian, change after payment)
+- "-an" suffix: -an (noun formation)
 - "ber-" family: ber-, bel-, be- (intransitive, stative, reciprocal verbs)
 - "me-" family: me-, mem-, men-, meng-, meny-, mel- (active transitive verbs)
 - "di-" family: di- (passive verbs — object receives action)
